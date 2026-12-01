@@ -79,7 +79,7 @@ test('the shipped source lists four namespaces, two of them aliased', () => {
   assert.match(listing.stdout, /^ {2}fs$/m);
   assert.match(listing.stdout, /^ {2}git · g$/m);
   assert.match(listing.stdout, /^ {2}github · gh$/m);
-  for (const name of ['proxy', 'tree', 'merge', 'open', 'link', 'repos', 'save', 'uncommitted', 'bookmark']) {
+  for (const name of ['proxy', 'tokens', 'tree', 'merge', 'open', 'link', 'repos', 'save', 'uncommitted', 'bookmark']) {
     assert.match(listing.stdout, new RegExp(`\\b${name}\\b`), `${name} is listed`);
   }
 });
@@ -90,7 +90,7 @@ test('every shipped command prints its own header when asked for help', () => {
   // lines, a run of `#` lines. The shell scripts read their own header with
   // awk, because a shell script cannot require lib/command.js.
   const commands = [
-    'claude proxy', 'fs link', 'fs merge', 'fs open', 'fs tree',
+    'claude proxy', 'claude tokens', 'fs link', 'fs merge', 'fs open', 'fs tree',
     'git repos', 'git save', 'git uncommitted', 'github bookmark',
   ];
   for (const name of commands) {
@@ -109,6 +109,20 @@ test('every shipped command prints its own header when asked for help', () => {
     assert.doesNotMatch(run.stdout, /^\s*\/\s*$/m,
       `${name} --help drops the comment terminator rather than printing it`);
   }
+});
+
+test('claude tokens counts markdown at 2.8 bytes a token and code at 2.4, then a total', () => {
+  const home = shipped('claude-tokens');
+  const dir = scratch('claude-tokens-target');
+  write(dir, 'notes.md', 'x'.repeat(2800));
+  write(dir, 'main.ts', 'x'.repeat(2400));
+  const result = util(home, ['claude', 'tokens', path.join(dir, 'notes.md'), path.join(dir, 'main.ts')]);
+  assert.strictEqual(result.code, 0, result.stderr);
+  assert.match(result.stdout, /^ +1\.0k +2800 .*notes\.md$/m);
+  assert.match(result.stdout, /^ +1\.0k +2400 .*main\.ts$/m);
+  assert.match(result.stdout, /^ +2\.0k +total$/m);
+  const bad = util(home, ['claude', 'tokens', path.join(dir, 'missing.md')]);
+  assert.strictEqual(bad.code, 1, 'a missing file fails');
 });
 
 test('fs tree prints each entry, and hides the noise', () => {
